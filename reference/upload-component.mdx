@@ -1,0 +1,115 @@
+---
+title: "Upload Component — Resume Analyzer Form"
+sidebarTitle: "Upload"
+description: "The Upload component renders the resume analysis form, manages processing state, and conditionally renders FeedbackDisplay once analysis is complete."
+---
+
+`Upload` is a self-contained client component that houses the entire resume submission workflow — from the input form through the loading state to the results display. It owns all form state internally, orchestrates the call to the `analyzeResume` server action, and swaps between three distinct UI states depending on where the user is in the analysis flow.
+
+## Import & Usage
+
+`Upload` takes no props and can be dropped directly into any page component.
+
+```tsx
+import { Upload } from "@/components/Upload";
+
+// In a page component:
+<Upload />
+```
+
+## Internal State
+
+All state is managed locally inside the component with `useState`. There are no external stores or props required.
+
+| State | Type | Description |
+|---|---|---|
+| `isProcessing` | `boolean` | `true` while the AI analysis request is in flight |
+| `statusText` | `string` | Current status message displayed during the processing state |
+| `file` | `File \| null` | The currently selected resume file; `null` when no file has been chosen |
+| `errors` | `FormErrors` | Per-field validation error messages keyed by field name |
+| `feedback` | `Feedback \| null` | The AI analysis result returned by `analyzeResume`; `null` until analysis completes |
+
+The `FormErrors` interface covers all four user-facing fields:
+
+```typescript
+interface FormErrors {
+  companyName?: string;
+  jobTitle?: string;
+  jobDescription?: string;
+  file?: string;
+}
+```
+
+## Form Fields
+
+The form collects four pieces of information before analysis can begin.
+
+<ParamField body="companyName" type="string" required>
+  The name of the company the candidate is applying to. Used by Gemini AI to tailor feedback to the employer context. Required — validation fails if empty.
+</ParamField>
+
+<ParamField body="jobTitle" type="string" required>
+  The title of the role being applied for (e.g. "Senior Frontend Engineer"). Required — validation fails if empty.
+</ParamField>
+
+<ParamField body="jobDescription" type="string" required>
+  The full job description text. Must be at least **50 characters** to give the AI sufficient context for a meaningful comparison against the resume.
+</ParamField>
+
+<ParamField body="file" type="File" required>
+  The candidate's resume file. Accepted MIME types in the UI: PDF, DOC, DOCX. Maximum size: **10 MB**. The drag-and-drop zone is powered by `react-dropzone`.
+</ParamField>
+
+<Warning>
+  The client-side file picker accepts PDF, DOC, and DOCX for convenience, but the `analyzeResume` server action enforces **PDF only**. Non-PDF files will be rejected on the server even if they pass client-side validation.
+</Warning>
+
+## UI States
+
+The component renders one of three mutually exclusive states at a time:
+
+<CodeGroup>
+```tsx Form state
+// Default state — shown when isProcessing is false and feedback is null.
+// Renders the four-field form with inline validation errors and a submit button.
+```
+
+```tsx Processing state
+// Shown while isProcessing is true.
+// Displays the current statusText alongside a loading animation
+// so the user knows the AI is working.
+```
+
+```tsx Feedback state
+// Shown when feedback is a non-null Feedback object.
+// Delegates fully to <FeedbackDisplay feedback={feedback} onReset={resetForm} />.
+```
+</CodeGroup>
+
+## Form Submission Flow
+
+When the user submits the form, `handleSubmit` executes the following steps in order:
+
+1. **Validate** all fields client-side; populate `errors` and abort if any field fails.
+2. Set `isProcessing` to `true` and `statusText` to `"uploading..."`.
+3. Call `await analyzeResume({ companyName, jobTitle, jobDescription, file })`.
+4. On success, call `setFeedback(result)` and `setIsProcessing(false)` to transition to the feedback state.
+
+<Info>
+  `analyzeResume` is a Next.js Server Action defined in `@/app/actions/analyze-resume`. The component never makes a raw `fetch` call — the server action boundary handles serialization, file upload to ImageKit, and the Gemini AI request.
+</Info>
+
+## `resetForm()`
+
+The `resetForm` function is passed to `FeedbackDisplay` as the `onReset` callback. When the user clicks **"Analyze Another Resume"**, it restores all state to its initial values:
+
+```typescript
+const resetForm = () => {
+  setFile(null);
+  setFeedback(null);
+  setErrors({});
+  setIsProcessing(false);
+};
+```
+
+This returns the component to the empty form state without a full page reload.

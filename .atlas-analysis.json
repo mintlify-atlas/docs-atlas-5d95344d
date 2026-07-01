@@ -1,0 +1,93 @@
+{
+  "projectType": "saas",
+  "projectName": "Resume Check Karo",
+  "projectDescription": "An AI-powered resume analyzer that scores your resume against a job description across ATS compatibility, tone, content, structure, and skills, and returns actionable improvement tips.",
+  "theme": "luma",
+  "primaryColor": "#FF5E62",
+  "lightColor": "#FF9966",
+  "darkColor": "#cc3a3e",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "environment-setup"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/resume-analysis",
+              "features/scoring",
+              "features/feedback-display",
+              "features/dashboard"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/tech-stack",
+              "architecture/data-model",
+              "architecture/ai-integration"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/vercel",
+              "deployment/environment-variables"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "API & Actions",
+            "pages": [
+              "reference/analyze-resume-action",
+              "reference/get-ai-response",
+              "reference/feedback-types"
+            ]
+          },
+          {
+            "group": "Components",
+            "pages": [
+              "reference/upload-component",
+              "reference/feedback-display-component",
+              "reference/score-circle-component"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "AI-powered resume scoring across 5 dimensions (ATS, Tone & Style, Content, Structure, Skills)",
+    "Job-description-aware analysis using Google Gemini AI",
+    "Structured JSON feedback with actionable 'good' and 'improve' tips per category",
+    "PDF upload with client-side and server-side validation (10 MB limit)",
+    "Animated score visualization with circular progress and gradient progress bars",
+    "User authentication via Clerk with per-user resume history",
+    "Resume storage with PostgreSQL via Prisma ORM",
+    "PDF and image hosting via ImageKit CDN"
+  ],
+  "publicApiSurface": [
+    "analyzeResume({ companyName, jobTitle, jobDescription, file }) → Feedback",
+    "getAiResponse(file: File, instruction: string) → Feedback",
+    "Feedback interface: { overallScore, ATS, toneAndStyle, content, structure, skills }",
+    "FeedbackSection interface: { score: number, tips: FeedbackTip[] }",
+    "FeedbackTip interface: { type: 'good' | 'improve', tip: string, explanation?: string }",
+    "resumeAnalysisSchema (GoogleGenAI structured response schema)",
+    "Resume Prisma model: id, userId, companyName, jobName, jobTitle, jobDescription, analysis, pdfUrl, imageUrl",
+    "ScoreCircle component: { score: number }",
+    "FeedbackDisplay component: { feedback: Feedback, onReset: () => void }",
+    "Upload component (no props — self-contained form)"
+  ]
+}

@@ -1,0 +1,152 @@
+---
+title: "Deploy Resume Check Karo to Vercel"
+sidebarTitle: "Vercel"
+description: "Deploy Resume Check Karo to Vercel in minutes — connect your repo, configure environment variables, run Prisma migrations, and go live."
+---
+
+Vercel is the recommended deployment platform for Next.js applications, and Resume Check Karo is built to work with it out of the box. Vercel handles CI/CD automatically on every push, provides edge caching for static assets, and integrates directly with GitHub — making it the fastest path from a local clone to a live, production-ready analyzer.
+
+## Prerequisites
+
+Before deploying, make sure you have the following ready:
+
+<CardGroup cols={2}>
+  <Card title="Vercel Account" icon="triangle" href="https://vercel.com/signup">
+    A free Vercel account is sufficient to get started. Pro is recommended for longer AI response timeouts.
+  </Card>
+  <Card title="PostgreSQL Database" icon="database" href="https://neon.tech">
+    A hosted PostgreSQL instance from Neon, Supabase, or Railway. You'll need the full connection string.
+  </Card>
+  <Card title="Clerk Application" icon="lock" href="https://clerk.com">
+    A Clerk application with publishable and secret keys, configured for your production domain.
+  </Card>
+  <Card title="Google AI & ImageKit" icon="key" href="https://aistudio.google.com">
+    A Google AI Studio API key and an ImageKit account with URL endpoint, public key, and private key.
+  </Card>
+</CardGroup>
+
+## Deployment Steps
+
+<Steps>
+  <Step title="Fork or clone the repository">
+    Start by forking the Resume Check Karo repository to your own GitHub account, or pushing your local clone to a new GitHub repo. Vercel deploys directly from GitHub, so the project must be hosted there.
+
+    ```bash
+    # Clone the repo locally if you haven't already
+    git clone https://github.com/nayalsaurav/resume-analyzer.git
+    cd resume-analyzer
+
+    # Push to your own GitHub repo
+    git remote set-url origin https://github.com/<your-username>/resume-analyzer.git
+    git push -u origin main
+    ```
+  </Step>
+
+  <Step title="Import the project on Vercel">
+    Go to [vercel.com/new](https://vercel.com/new) and click **Import Git Repository**. Select the GitHub repo you just pushed. Vercel will automatically detect the Next.js framework and pre-fill the build settings:
+
+    | Setting | Value |
+    |---|---|
+    | **Framework Preset** | Next.js (auto-detected) |
+    | **Build Command** | `npm run build` |
+    | **Output Directory** | `.next` |
+    | **Install Command** | `npm install` |
+
+    Do **not** click Deploy yet — configure your environment variables first.
+  </Step>
+
+  <Step title="Configure environment variables">
+    In the Vercel project settings, navigate to **Settings → Environment Variables** and add all eight required variables. Make sure to set each variable for the **Production** environment (and optionally Preview/Development if needed).
+
+    | Variable | Description |
+    |---|---|
+    | `DATABASE_URL` | Full PostgreSQL connection string from Neon, Supabase, or Railway. Must include the database name, user, password, and host. |
+    | `GOOGLE_API_KEY` | Your Google Gemini API key from [Google AI Studio](https://aistudio.google.com). Controls access to the AI analysis endpoint. |
+    | `GOOGLE_AI_MODEL` | The Gemini model to use, e.g. `gemini-1.5-flash`. Flash is faster and cheaper; Pro is more accurate for complex resumes. |
+    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Clerk publishable key — safe to expose to the browser. Found in your Clerk dashboard under **API Keys**. |
+    | `CLERK_SECRET_KEY` | Clerk secret key — **server-only**. Never prefix with `NEXT_PUBLIC_`. Found in your Clerk dashboard under **API Keys**. |
+    | `NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT` | Your ImageKit URL endpoint, e.g. `https://ik.imagekit.io/your_id`. Used client-side for image rendering. |
+    | `IMAGEKIT_PUBLIC_KEY` | ImageKit public key from **Developer options** in your ImageKit dashboard. Used for client-side upload authentication. |
+    | `IMAGEKIT_PRIVATE_KEY` | ImageKit private key — **server-only**. Used to sign upload tokens. Never expose this to the client. |
+
+    <Tip>
+      Use Vercel's environment variable UI to store secrets — never commit a `.env` file containing real credentials to your repository. Vercel encrypts secrets at rest and injects them at build and runtime.
+    </Tip>
+  </Step>
+
+  <Step title="Run Prisma migrations">
+    Before your first deploy (or any time you change the database schema), you need to apply migrations to your production PostgreSQL database.
+
+    Run the following command locally with your production `DATABASE_URL` set in a `.env` file or inline:
+
+    ```bash
+    # Apply all pending migrations to the production database
+    DATABASE_URL="postgresql://user:password@host:5432/dbname" npx prisma migrate deploy
+    ```
+
+    <Note>
+      **`migrate dev` vs `migrate deploy`** — `prisma migrate dev` is for local development only: it creates new migration files and can reset your database. `prisma migrate deploy` is safe for production: it applies only pending, already-committed migration files without any interactive prompts or destructive resets.
+    </Note>
+
+    Alternatively, you can add a `postdeploy` script or a Vercel [deploy hook](https://vercel.com/docs/deployments/deploy-hooks) that runs `npx prisma migrate deploy` automatically after each deployment. A simple approach is to update your `build` script:
+
+    ```json
+    "scripts": {
+      "build": "prisma migrate deploy && next build"
+    }
+    ```
+
+    This ensures migrations always run before the Next.js build completes on Vercel.
+  </Step>
+
+  <Step title="Deploy">
+    Click **Deploy** on Vercel (or push a new commit — Vercel will trigger automatically). The build pipeline runs:
+
+    ```bash
+    npm install          # installs dependencies
+    npm run build        # runs `next build`, then `next-sitemap` via postbuild
+    ```
+
+    The `next-sitemap` postbuild step automatically generates `sitemap.xml` and `robots.txt` in the `public/` directory based on `next-sitemap.config.js`. No extra configuration is needed on Vercel — it runs as part of the standard build.
+
+    Once the build succeeds, Vercel will provide a live URL such as `https://resume-analyzer-<hash>.vercel.app`. Your production deployment is also reachable at [resumecheckkaro.nayalsaurav.tech](https://resumecheckkaro.nayalsaurav.tech).
+  </Step>
+
+  <Step title="Configure Clerk redirect URLs">
+    After your first successful deploy, you must register your Vercel domain with Clerk so authentication flows work correctly in production.
+
+    1. Open your [Clerk dashboard](https://dashboard.clerk.com) and select your application.
+    2. Go to **Domains** and add your Vercel production domain (e.g. `https://resume-analyzer.vercel.app` or your custom domain).
+    3. Under **Paths**, set the **Sign-in redirect URL** to `/dashboard` so authenticated users land on their resume dashboard after login.
+    4. Add any Vercel preview deployment URLs (e.g. `https://resume-analyzer-git-*.vercel.app`) to **Allowed redirect origins** if you want auth to work in preview deployments as well.
+
+    Without this step, Clerk will reject redirect requests from your production domain and users will not be able to sign in.
+  </Step>
+</Steps>
+
+## Timeout Considerations
+
+<Warning>
+  Vercel's serverless functions have a **10-second default execution timeout** on the Hobby plan. Google Gemini AI analysis for a detailed resume can take up to **15 seconds** depending on resume length and model load. If users see timeout errors on the analysis endpoint, you have two options:
+
+  1. **Upgrade to Vercel Pro** — increases the default function timeout to 60 seconds.
+  2. **Set `maxDuration` in your route config** — add the following export to the route handler or server action file that calls Gemini:
+
+  ```typescript
+  // app/api/analyze/route.ts (or the relevant server action file)
+  export const maxDuration = 30; // seconds — requires Vercel Pro or higher
+  ```
+</Warning>
+
+## Build & Output Reference
+
+| Property | Value | Notes |
+|---|---|---|
+| **Build command** | `npm run build` | Runs `next build` + `next-sitemap` postbuild |
+| **Output directory** | `.next` | Next.js default; do not change |
+| **Install command** | `npm install` | Standard Node package install |
+| **Node.js version** | 18.x or 20.x | Set in Vercel project settings under General |
+
+<Note>
+  If you use a custom domain, set it in **Vercel → Settings → Domains** and update the `NEXT_PUBLIC_APP_URL` (if referenced in your config) and the Clerk domain allowlist accordingly. The default production URL is defined in `app/layout.tsx` as `https://resumecheckkaro.nayalsaurav.tech`.
+</Note>

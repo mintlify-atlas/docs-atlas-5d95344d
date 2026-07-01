@@ -1,0 +1,148 @@
+---
+title: "analyzeResume Server Action Reference"
+sidebarTitle: "analyzeResume"
+description: "Reference for the analyzeResume Next.js server action — parameters, validation rules, return type, and error handling for the resume analysis pipeline."
+---
+
+`analyzeResume` is a Next.js server action (`"use server"`) that orchestrates the full resume analysis pipeline. It validates all inputs, constructs a detailed ATS-focused prompt via `prepareInstructions`, delegates the AI call to [`getAiResponse`](/reference/get-ai-response), and returns a structured [`Feedback`](/reference/feedback-types) object ready for display.
+
+## Signature
+
+```typescript
+export const analyzeResume = async ({
+  companyName,
+  jobTitle,
+  jobDescription,
+  file,
+}: AnalyzeResumeProps): Promise<Feedback>
+```
+
+## Parameters
+
+<ParamField body="companyName" type="string" required>
+  Name of the target company the applicant is applying to. Used as context in the AI prompt so the model can tailor ATS keyword recommendations to the specific employer.
+</ParamField>
+
+<ParamField body="jobTitle" type="string" required>
+  The exact position title being applied for (e.g. `"Senior Frontend Engineer"`). Passed directly into the analysis prompt to align scoring with role-specific expectations.
+</ParamField>
+
+<ParamField body="jobDescription" type="string" required>
+  Full text of the job description copied from the posting. The AI compares resume content against this text for keyword matching, relevance scoring, and ATS compatibility.
+</ParamField>
+
+<ParamField body="file" type="File" required>
+  The applicant's resume as a browser `File` object. Must be a PDF (`application/pdf`) and no larger than 10 MB. The file is base64-encoded before being sent to the Gemini model.
+</ParamField>
+
+## Return Type
+
+Returns `Promise<Feedback>` — the complete AI analysis result containing an overall score and five scored sections, each with 3–4 actionable tips.
+
+<Tip>
+  See the [Feedback Types reference](/reference/feedback-types) for the full interface definitions of `Feedback`, `FeedbackSection`, and `FeedbackTip`.
+</Tip>
+
+## Validation
+
+Before the AI call is made, `validateInputs` checks every field and collects all failures into a single error. If any rule is violated, the action throws immediately and the AI is never contacted.
+
+| Rule | Condition |
+|------|-----------|
+| `companyName` is required | Must not be empty or whitespace-only |
+| `jobTitle` is required | Must not be empty or whitespace-only |
+| `jobDescription` is required | Must not be empty or whitespace-only |
+| `file` is required | Must be a non-null `File` object |
+| `file.type` must be PDF | `file.type === "application/pdf"` |
+| `file.size` must be ≤ 10 MB | `file.size <= 10 × 1024 × 1024` bytes |
+
+When one or more rules fail, `validateInputs` throws:
+
+```
+Error: "Validation failed: <comma-separated list of messages>"
+```
+
+For example, submitting an empty company name and a non-PDF file produces:
+
+```
+Error: "Validation failed: Company name is required, Only PDF files are supported"
+```
+
+## Error Handling
+
+<Note>
+  Validation errors are **re-thrown to the caller** — your form or API route is responsible for catching them and surfacing the message to the user.
+</Note>
+
+Errors raised during the AI call (network failures, empty model responses, JSON parse errors) are handled entirely inside [`getAiResponse`](/reference/get-ai-response). That function catches all AI-layer exceptions and returns a zero-score fallback `Feedback` object so the UI always receives a valid data shape rather than an unhandled rejection.
+
+```
+analyzeResume caller
+  └─ validateInputs()       ← throws Error on failure (re-thrown to caller)
+  └─ getAiResponse()        ← catches AI errors internally, returns fallback Feedback
+```
+
+## Usage Example
+
+The example below shows how to call `analyzeResume` from a client component's form submit handler using React state for loading and error feedback.
+
+```typescript
+"use client";
+
+import { useState } from "react";
+import { analyzeResume } from "@/actions/analyze-resume";
+import type { Feedback } from "@/lib/google";
+
+export default function ResumeForm() {
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    const form = e.currentTarget;
+    const data = new FormData(form);
+
+    const file = data.get("resume") as File;
+    const companyName = data.get("companyName") as string;
+    const jobTitle = data.get("jobTitle") as string;
+    const jobDescription = data.get("jobDescription") as string;
+
+    try {
+      const result = await analyzeResume({
+        companyName,
+        jobTitle,
+        jobDescription,
+        file,
+      });
+      setFeedback(result);
+    } catch (err) {
+      // Validation errors are thrown here; AI errors return a fallback Feedback
+      setError(err instanceof Error ? err.message : "An unexpected error occurred");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <input name="companyName" placeholder="Company name" required />
+      <input name="jobTitle" placeholder="Job title" required />
+      <textarea name="jobDescription" placeholder="Paste job description…" required />
+      <input name="resume" type="file" accept="application/pdf" required />
+      <button type="submit" disabled={loading}>
+        {loading ? "Analyzing…" : "Analyze Resume"}
+      </button>
+      {error && <p style={{ color: "red" }}>{error}</p>}
+      {feedback && <pre>{JSON.stringify(feedback, null, 2)}</pre>}
+    </form>
+  );
+}
+```
+
+<Warning>
+  `analyzeResume` is a server action — it must only be invoked from React Server Components, other server actions, or via Next.js's built-in form `action` prop. Calling it directly in browser-only code (e.g. inside a `useEffect`) will cause a runtime error.
+</Warning>

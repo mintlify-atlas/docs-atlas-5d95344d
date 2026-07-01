@@ -1,47 +1,115 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Resume Check Karo"
+sidebarTitle: "Quickstart"
+description: "Clone Resume Check Karo, install dependencies, configure environment variables, and run the development server in under 5 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+This guide walks you from zero to a running local instance of Resume Check Karo. By the end you will have the development server running at `http://localhost:3000` with AI-powered resume analysis fully functional. The entire setup takes under five minutes once your external accounts and API keys are ready.
 
 ## Prerequisites
 
-Before you begin, you must have:
+Before you begin, make sure you have the following:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- **Node.js 18+** — Download from [nodejs.org](https://nodejs.org). Run `node -v` to confirm your version.
+- **PostgreSQL database** — A local Postgres instance, or a hosted provider such as [Neon](https://neon.tech) or [Supabase](https://supabase.com).
+- **Google Cloud account** — Needed to generate a Gemini API key via [Google AI Studio](https://aistudio.google.com).
+- **Clerk account** — Sign up at [clerk.com](https://clerk.com) to get your publishable and secret keys.
+- **ImageKit account** — Sign up at [imagekit.io](https://imagekit.io) for file storage credentials.
 
-## Get started
+## Setup Steps
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Clone the Repository">
+    Clone the project from GitHub and navigate into the project directory:
 
     ```bash
-    npm install your-package
+    git clone https://github.com/nayalsaurav/resume-analyzer.git && cd resume-analyzer
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
+  <Step title="Install Dependencies">
+    Install all required packages using your preferred package manager:
+
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
+
+      ```bash yarn
+      yarn install
+      ```
+
+      ```bash pnpm
+      pnpm install
+      ```
+    </CodeGroup>
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+
+  <Step title="Set Up Environment Variables">
+    Create a `.env.local` file in the project root and populate it with your credentials:
+
+    ```bash .env.local
+    # PostgreSQL
+    DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
+
+    # Google Gemini AI
+    GOOGLE_API_KEY="your-google-api-key"
+    GOOGLE_AI_MODEL="gemini-1.5-flash"
+
+    # Clerk Authentication
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+    CLERK_SECRET_KEY="sk_test_..."
+
+    # ImageKit
+    NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/your_imagekit_id"
+    IMAGEKIT_PUBLIC_KEY="your_imagekit_public_key"
+    IMAGEKIT_PRIVATE_KEY="your_imagekit_private_key"
+    ```
+
+    See the [Environment Setup](/environment-setup) guide for step-by-step instructions on obtaining each key.
+  </Step>
+
+  <Step title="Run Database Migrations">
+    Apply the Prisma schema to your PostgreSQL database. This creates all required tables:
 
     ```bash
-    your-cli start
+    npx prisma migrate dev
     ```
+
+    If prompted for a migration name, enter something descriptive like `init`. Prisma will also automatically run `prisma generate` to produce the typed client.
+  </Step>
+
+  <Step title="Start the Development Server">
+    Launch the Next.js development server:
+
+    ```bash
+    npm run dev
+    ```
+
+    <Tip>
+      `npm run dev` uses **Next.js Turbopack**, which provides significantly faster hot module replacement and cold start times compared to the legacy webpack bundler. You will see a `▲ Next.js 15` banner with `(turbopack)` confirmed in your terminal output.
+    </Tip>
+  </Step>
+
+  <Step title="Open the App">
+    With the server running, open your browser and navigate to:
+
+    ```
+    http://localhost:3000
+    ```
+
+    You will land on the Resume Check Karo home page. Click **Sign Up** to create an account via Clerk, then head to the **Dashboard** to upload your first resume.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## App Routes
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+Once the app is running, here is a quick map of the available pages:
+
+| Route | Description |
+|---|---|
+| `/` | Landing page with hero section and sample resume cards |
+| `/dashboard` | Upload form — submit your PDF resume and job description |
+| `/dashboard/resume/[id]` | Individual resume analysis and scorecard |
+| `/signin` | Clerk-hosted sign-in page |
+| `/signup` | Clerk-hosted sign-up page |

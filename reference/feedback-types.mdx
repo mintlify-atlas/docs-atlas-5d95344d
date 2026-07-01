@@ -1,0 +1,202 @@
+---
+title: "Feedback Type Reference for Resume Check Karo"
+sidebarTitle: "Feedback Types"
+description: "TypeScript interface reference for Feedback, FeedbackSection, and FeedbackTip — the structured data types returned by the Resume Check Karo AI analyzer."
+---
+
+The `Feedback` type is the central data structure in Resume Check Karo — it carries the complete AI analysis result for a resume submission. Every successful call to [`analyzeResume`](/reference/analyze-resume-action) (and by extension [`getAiResponse`](/reference/get-ai-response)) resolves to a `Feedback` object. The type is composed of three nested interfaces: `Feedback` at the top level, `FeedbackSection` for each of the five scored categories, and `FeedbackTip` for each individual recommendation within a section.
+
+## Interface Definitions
+
+```typescript
+export interface FeedbackTip {
+  type: "good" | "improve";
+  tip: string;
+  explanation?: string;
+}
+
+export interface FeedbackSection {
+  score: number;
+  tips: FeedbackTip[];
+}
+
+export interface Feedback {
+  overallScore: number;
+  ATS: FeedbackSection;
+  toneAndStyle: FeedbackSection;
+  content: FeedbackSection;
+  skills: FeedbackSection;
+  structure: FeedbackSection;
+}
+```
+
+---
+
+## `Feedback`
+
+The root object returned by the AI analyzer. Contains an overall score and one `FeedbackSection` per evaluation category.
+
+<ResponseField name="overallScore" type="number" required>
+  Weighted aggregate score from 0–100 across all five sections. A score of `0` on this field (combined with zero section scores) indicates that the AI call failed and the [error fallback](/reference/get-ai-response#error-handling) was returned.
+</ResponseField>
+
+<ResponseField name="ATS" type="FeedbackSection" required>
+  Analysis of ATS (Applicant Tracking System) compatibility — keyword optimization, formatting suitability for automated parsers, and overall parsing friendliness relative to the provided job description.
+</ResponseField>
+
+<ResponseField name="toneAndStyle" type="FeedbackSection" required>
+  Analysis of professional tone, language appropriateness, and alignment with industry communication standards for the target role.
+</ResponseField>
+
+<ResponseField name="content" type="FeedbackSection" required>
+  Analysis of content quality and relevance — how well the resume's experience, achievements, and quantified results map to the job description.
+</ResponseField>
+
+<ResponseField name="skills" type="FeedbackSection" required>
+  Analysis of technical and soft skills alignment — presence of role-critical keywords, demonstrated skill depth, and match against the required/preferred qualifications in the job description.
+</ResponseField>
+
+<ResponseField name="structure" type="FeedbackSection" required>
+  Analysis of layout clarity, section organization, and overall readability — how easy it is for both humans and ATS parsers to navigate the document.
+</ResponseField>
+
+---
+
+## `FeedbackSection`
+
+Represents the AI's evaluation of a single category. Returned for each of the five sections inside a `Feedback` object.
+
+<ResponseField name="score" type="number" required>
+  Category score from 0–100. The AI is instructed to be critical — low scores are intentional for poorly matched or formatted resumes and should be surfaced to the user as-is.
+</ResponseField>
+
+<ResponseField name="tips" type="FeedbackTip[]" required>
+  Array of 3–4 actionable tips for this category, each typed as either a positive observation (`"good"`) or an area for improvement (`"improve"`). See `FeedbackTip` below.
+</ResponseField>
+
+---
+
+## `FeedbackTip`
+
+A single observation or recommendation within a `FeedbackSection`. The AI generates between 3 and 4 tips per section.
+
+<ResponseField name="type" type='"good" | "improve"' required>
+  Classifies the tip as a positive finding (`"good"`) or an actionable improvement area (`"improve"`). Use this field to drive UI differentiation — for example, a green checkmark for `"good"` and an amber warning icon for `"improve"`.
+</ResponseField>
+
+<ResponseField name="tip" type="string" required>
+  A concise title or one-line summary of the observation. Suitable for use as a heading or list item label in the UI.
+</ResponseField>
+
+<ResponseField name="explanation" type="string">
+  An optional, more detailed explanation of the tip — may include specific examples, suggested rewording, or context for why the issue matters. Present on tips in `toneAndStyle`, `content`, `skills`, and `structure` sections.
+
+  <Note>
+    The `explanation` field is **intentionally omitted** from the AI schema for the `ATS` section. ATS tips are kept concise by design, so `explanation` will always be `undefined` on `ATS.tips` items.
+  </Note>
+</ResponseField>
+
+---
+
+## Example Response
+
+The following is a realistic sample `Feedback` object as returned by the analyzer for a mid-level software engineer resume:
+
+```json
+{
+  "overallScore": 72,
+  "ATS": {
+    "score": 65,
+    "tips": [
+      {
+        "type": "improve",
+        "tip": "Missing high-frequency keywords from the job description",
+        "explanation": "The terms 'CI/CD', 'Kubernetes', and 'microservices' appear in the job description but are absent from the resume. Add them where accurate."
+      },
+      {
+        "type": "good",
+        "tip": "Clean single-column layout parses reliably"
+      },
+      {
+        "type": "improve",
+        "tip": "Avoid tables and text boxes for key content"
+      }
+    ]
+  },
+  "toneAndStyle": {
+    "score": 80,
+    "tips": [
+      {
+        "type": "good",
+        "tip": "Consistent use of active voice throughout",
+        "explanation": "Phrases like 'Led the migration' and 'Designed the API' demonstrate strong action-oriented language preferred by hiring managers."
+      },
+      {
+        "type": "improve",
+        "tip": "Remove first-person pronouns",
+        "explanation": "Sentences beginning with 'I' or 'My' are non-standard in resumes. Replace 'I built a caching layer' with 'Built a caching layer'."
+      },
+      {
+        "type": "good",
+        "tip": "Tone is appropriately formal for a senior engineering role"
+      }
+    ]
+  },
+  "content": {
+    "score": 75,
+    "tips": [
+      {
+        "type": "improve",
+        "tip": "Quantify more achievements",
+        "explanation": "Only 2 of 8 bullet points include measurable results. Add metrics such as latency reductions, cost savings, or user growth percentages."
+      },
+      {
+        "type": "good",
+        "tip": "Recent experience is directly relevant to the posted role"
+      },
+      {
+        "type": "improve",
+        "tip": "Remove duties-only bullet points",
+        "explanation": "'Responsible for maintaining the database' describes a duty. Replace with an achievement: 'Reduced query latency by 40% through index optimisation'."
+      }
+    ]
+  },
+  "skills": {
+    "score": 70,
+    "tips": [
+      {
+        "type": "improve",
+        "tip": "Add a dedicated skills section",
+        "explanation": "ATS parsers often look for a discrete skills block. Listing technologies inline within job descriptions reduces keyword hit rates."
+      },
+      {
+        "type": "good",
+        "tip": "Core tech stack (React, Node.js, PostgreSQL) aligns with job requirements"
+      },
+      {
+        "type": "improve",
+        "tip": "Include soft skills relevant to the role",
+        "explanation": "The job description emphasises 'cross-functional collaboration' and 'stakeholder communication' — neither appears in the current resume."
+      }
+    ]
+  },
+  "structure": {
+    "score": 85,
+    "tips": [
+      {
+        "type": "good",
+        "tip": "Reverse-chronological order is correct for this experience level"
+      },
+      {
+        "type": "improve",
+        "tip": "Add a professional summary at the top",
+        "explanation": "A 2–3 sentence summary positioned below your name gives ATS and recruiters an immediate context hook before they read work history."
+      },
+      {
+        "type": "good",
+        "tip": "Section headings are clear and conventional"
+      }
+    ]
+  }
+}
+```

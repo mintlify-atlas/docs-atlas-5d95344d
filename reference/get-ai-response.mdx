@@ -1,0 +1,160 @@
+---
+title: "getAiResponse Function Reference"
+sidebarTitle: "getAiResponse"
+description: "Reference for getAiResponse — the core Google Gemini AI call that encodes a PDF, sends it with an instruction prompt, and returns a structured Feedback object."
+---
+
+`getAiResponse` is the core AI integration layer in Resume Check Karo. It receives a browser `File` object and a pre-built instruction prompt, base64-encodes the PDF, submits both to Google Gemini as a single multimodal user turn, and parses the model's structured JSON response into a typed [`Feedback`](/reference/feedback-types) object. All AI-layer errors are caught internally so callers always receive a valid data shape.
+
+## Signature
+
+```typescript
+export async function getAiResponse(file: File, instruction: string): Promise<Feedback>
+```
+
+## Parameters
+
+<ParamField body="file" type="File" required>
+  The resume PDF to analyze. Internally, the function reads the file as an `ArrayBuffer`, converts it to a Node.js `Buffer`, and encodes it as a Base64 string before including it as an `inlineData` part in the Gemini request. The MIME type is hardcoded to `"application/pdf"`.
+</ParamField>
+
+<ParamField body="instruction" type="string" required>
+  The full text prompt that directs the model's analysis. In normal usage this is built by `prepareInstructions` inside the [`analyzeResume`](/reference/analyze-resume-action) server action — it includes the target company name, job title, full job description, and the five evaluation criteria the model must score.
+</ParamField>
+
+## Return Type
+
+Returns `Promise<Feedback>` — a fully structured analysis result parsed from the model's JSON output.
+
+<Tip>
+  See the [Feedback Types reference](/reference/feedback-types) for the complete `Feedback`, `FeedbackSection`, and `FeedbackTip` interface definitions.
+</Tip>
+
+## Implementation Details
+
+<Expandable title="PDF encoding pipeline">
+  The file is converted to Base64 in three steps before it reaches the API:
+
+  ```typescript
+  const buffer = await file.arrayBuffer();   // 1. Read raw bytes
+  const fileBuffer = Buffer.from(buffer);    // 2. Wrap in Node.js Buffer
+  const encoded = fileBuffer.toString("base64"); // 3. Encode to Base64 string
+  ```
+
+  The encoded string is passed as the `data` field of an `inlineData` part alongside the text instruction in the same user turn.
+</Expandable>
+
+<Expandable title="Gemini request structure">
+  The function calls `ai.models.generateContent` with the following configuration:
+
+  | Field | Value |
+  |-------|-------|
+  | `model` | `process.env.GOOGLE_AI_MODEL` |
+  | `role` | `"user"` |
+  | `parts[0]` | `{ text: instruction }` |
+  | `parts[1]` | `{ inlineData: { data: <base64>, mimeType: "application/pdf" } }` |
+  | `responseMimeType` | `"application/json"` |
+  | `responseSchema` | `resumeAnalysisSchema` |
+
+  Setting `responseMimeType: "application/json"` together with `responseSchema` activates Gemini's **controlled generation** mode — the model is constrained to emit only valid JSON that matches the schema, eliminating markdown fences or free-form prose in the response.
+</Expandable>
+
+<Expandable title="Response parsing">
+  After the API call, the raw text is extracted from `response.text` and passed to `JSON.parse`:
+
+  ```typescript
+  jsonOutput = response?.text ?? "";
+  if (!jsonOutput) throw new Error("Empty response from AI model");
+  return JSON.parse(jsonOutput) as Feedback;
+  ```
+
+  If `response.text` is an empty string, the function throws before attempting to parse, which is caught by the surrounding `try/catch` and triggers the error fallback.
+</Expandable>
+
+## The `resumeAnalysisSchema` Object
+
+The schema enforces the exact shape of the model's JSON output. Below is the ATS section as a representative example — all other sections (`toneAndStyle`, `content`, `structure`, `skills`) follow the same pattern, with `toneAndStyle` and the rest additionally allowing an optional `explanation` field on each tip.
+
+```typescript
+export const resumeAnalysisSchema = {
+  type: Type.OBJECT,
+  properties: {
+    overallScore: { type: Type.NUMBER },
+    ATS: {
+      type: Type.OBJECT,
+      properties: {
+        score: { type: Type.NUMBER },
+        tips: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              type: { type: Type.STRING, enum: ["good", "improve"] },
+              tip: { type: Type.STRING },
+              // No "explanation" property — omitted for ATS by design
+            },
+            required: ["type", "tip"],
+          },
+        },
+      },
+      required: ["score", "tips"],
+    },
+    toneAndStyle: {
+      type: Type.OBJECT,
+      properties: {
+        score: { type: Type.NUMBER },
+        tips: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              type: { type: Type.STRING, enum: ["good", "improve"] },
+              tip: { type: Type.STRING },
+              explanation: { type: Type.STRING }, // Optional — present on all sections except ATS
+            },
+            required: ["type", "tip"],
+          },
+        },
+      },
+      required: ["score", "tips"],
+    },
+    // content, structure, and skills follow the same shape as toneAndStyle
+  },
+  required: ["overallScore", "ATS", "toneAndStyle", "content", "structure", "skills"],
+};
+```
+
+## Error Handling
+
+If any step in the pipeline fails — the API call throws, `response.text` is empty, or `JSON.parse` raises a `SyntaxError` — the `catch` block logs a structured diagnostic object and returns `createErrorFeedback()` instead of propagating the exception.
+
+```typescript
+// Logged to console on failure:
+{
+  error: err instanceof Error ? err.message : err,
+  jsonOutput,   // Raw text that failed to parse (if applicable)
+  fileName: file.name,
+  fileSize: file.size,
+}
+```
+
+The fallback object returned to the caller looks like this:
+
+```typescript
+{
+  overallScore: 0,
+  ATS:          { score: 0, tips: [{ type: "improve", tip: "Analysis failed: internal server error" }] },
+  toneAndStyle: { score: 0, tips: [{ type: "improve", tip: "Unable to analyze" }] },
+  content:      { score: 0, tips: [{ type: "improve", tip: "Unable to analyze" }] },
+  structure:    { score: 0, tips: [{ type: "improve", tip: "Unable to analyze" }] },
+  skills:       { score: 0, tips: [{ type: "improve", tip: "Unable to analyze" }] },
+}
+```
+
+<Note>
+  Because `getAiResponse` never re-throws AI errors, the [`analyzeResume`](/reference/analyze-resume-action) server action will always receive a valid `Feedback` object. Zero scores across all sections are the signal that the AI call failed at runtime.
+</Note>
+
+<Warning>
+  The model name is accessed with a TypeScript non-null assertion (`process.env.GOOGLE_AI_MODEL!`). If this environment variable is missing or misspelled at runtime, the Gemini SDK will throw immediately and the error fallback will be returned. Always verify `GOOGLE_AI_MODEL` is set in your `.env.local` (development) and your deployment environment before going live.
+</Warning>

@@ -1,0 +1,208 @@
+---
+title: "Resume Check Karo Database Schema and Data Model"
+sidebarTitle: "Data Model"
+description: "The Resume Check Karo PostgreSQL schema — the Resume model fields, JSON analysis storage, and per-user indexing strategy explained."
+---
+
+Resume Check Karo persists every resume submission in a single PostgreSQL table managed by Prisma ORM. The schema is intentionally minimal: one `Resume` model captures everything needed to display a user's history — the job context they provided, the CDN URLs of their uploaded files, and the full AI-generated feedback object stored as a JSON column. This flat design avoids join complexity while remaining fully queryable through Prisma's type-safe client.
+
+## Prisma Schema
+
+```prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Resume {
+  id             String   @id @default(uuid())
+  userId         String
+  companyName    String
+  jobName        String
+  jobTitle       String
+  jobDescription String
+  analysis       Json?
+  pdfUrl         String
+  imageUrl       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+}
+```
+
+---
+
+## Field Reference
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `String` (UUID) | Primary key, auto-generated UUID via `@default(uuid())`. Globally unique and safe to expose in URLs. |
+| `userId` | `String` | The Clerk user ID of the authenticated user who submitted the resume. Indexed for fast per-user lookups. |
+| `companyName` | `String` | Target company name entered by the user at submission time. |
+| `jobName` | `String` | Internal job listing name or reference, entered by the user. |
+| `jobTitle` | `String` | The formal job title the user is applying for (e.g. "Senior Software Engineer"). |
+| `jobDescription` | `String` | Full job description text provided by the user. Injected verbatim into the Gemini AI prompt. |
+| `analysis` | `Json?` | Nullable JSON column. Stores the full `Feedback` object returned by Gemini AI after analysis. |
+| `pdfUrl` | `String` | ImageKit CDN URL of the uploaded PDF resume file. |
+| `imageUrl` | `String` | ImageKit CDN URL of the generated resume preview image (used in the dashboard card thumbnail). |
+| `createdAt` | `DateTime` | Timestamp of record creation, set automatically by `@default(now())`. |
+| `updatedAt` | `DateTime` | Timestamp of the most recent mutation, updated automatically by `@updatedAt`. |
+
+---
+
+## The `analysis` JSON Field
+
+The `analysis` column stores the complete `Feedback` object exactly as returned by Google Gemini and parsed from JSON. Because Prisma maps the `Json` type to `unknown` on the TypeScript client, the server action casts it to the `Feedback` interface before passing it to the UI layer.
+
+```typescript
+export interface FeedbackTip {
+  type: "good" | "improve";
+  tip: string;
+  explanation?: string; // present on toneAndStyle, content, structure, skills; absent on ATS
+}
+
+export interface FeedbackSection {
+  score: number; // 0–100
+  tips: FeedbackTip[];
+}
+
+export interface Feedback {
+  overallScore: number;
+  ATS: FeedbackSection;
+  toneAndStyle: FeedbackSection;
+  content: FeedbackSection;
+  skills: FeedbackSection;
+  structure: FeedbackSection;
+}
+```
+
+A fully populated `analysis` value looks like this at rest in the database:
+
+```json
+{
+  "overallScore": 74,
+  "ATS": {
+    "score": 80,
+    "tips": [
+      { "type": "good", "tip": "Strong use of action verbs throughout." },
+      { "type": "improve", "tip": "Add more keywords from the job description to improve ATS match." }
+    ]
+  },
+  "toneAndStyle": {
+    "score": 70,
+    "tips": [
+      {
+        "type": "improve",
+        "tip": "Avoid passive voice in the experience section.",
+        "explanation": "Passive constructions reduce impact and can lower recruiter engagement."
+      }
+    ]
+  },
+  "content": { "score": 75, "tips": [] },
+  "structure": { "score": 72, "tips": [] },
+  "skills": { "score": 68, "tips": [] }
+}
+```
+
+<Note>
+  The `analysis` field is **nullable** (`Json?`). This means a `Resume` record can be created before the AI call completes or if the AI call fails. The UI checks for a `null` analysis and renders an appropriate empty state rather than crashing.
+</Note>
+
+---
+
+## The `userId` Index
+
+```prisma
+@@index([userId])
+```
+
+Every page in the dashboard filters resumes by the authenticated user's Clerk ID. Without an index, PostgreSQL would perform a full sequential scan of the `Resume` table on every page load — fine with ten rows, unacceptable at scale. The `@@index([userId])` directive creates a B-tree index on the `userId` column so Prisma queries like the one below resolve in sub-millisecond time regardless of total table size:
+
+```typescript
+const resumes = await prisma.resume.findMany({
+  where: { userId: clerkUserId },
+  orderBy: { createdAt: "desc" },
+});
+```
+
+<Info>
+  Clerk user IDs are stable string identifiers (e.g. `user_2abc...`). They never change for a given account, so the index remains valid even if a user updates their email or other profile details.
+</Info>
+
+---
+
+## Running Migrations
+
+After cloning the repository, apply the schema to your PostgreSQL database and regenerate the Prisma client:
+
+<Steps>
+  <Step title="Apply the initial migration">
+    ```bash
+    npx prisma migrate dev --name init
+    ```
+    This creates the `Resume` table, its columns, and the `userId` index in your development database. Prisma also auto-generates the typed client after a successful migration.
+  </Step>
+  <Step title="Regenerate the Prisma client (schema changes only)">
+    If you modify `prisma/schema.prisma` without adding a migration (e.g. after pulling changes), regenerate the client manually:
+    ```bash
+    npx prisma generate
+    ```
+  </Step>
+  <Step title="Inspect the database (optional)">
+    Open Prisma Studio to browse records visually:
+    ```bash
+    npx prisma studio
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+  Always run `npx prisma migrate dev` (not `db push`) in development so migration history is tracked in `prisma/migrations/`. Use `npx prisma migrate deploy` in production CI/CD pipelines — it applies pending migrations without prompting interactively.
+</Warning>
+
+---
+
+## Querying Patterns
+
+The server action and dashboard page use three primary query patterns against the `Resume` model:
+
+<CodeGroup>
+
+```typescript Create resume record
+await prisma.resume.create({
+  data: {
+    userId,
+    companyName,
+    jobName,
+    jobTitle,
+    jobDescription,
+    analysis: feedback as object, // Feedback cast to Prisma Json
+    pdfUrl,
+    imageUrl,
+  },
+});
+```
+
+```typescript Fetch user's resume history
+const resumes = await prisma.resume.findMany({
+  where: { userId },
+  orderBy: { createdAt: "desc" },
+  select: {
+    id: true,
+    companyName: true,
+    jobTitle: true,
+    imageUrl: true,
+    createdAt: true,
+    analysis: true,
+  },
+});
+```
+
+```typescript Fetch single resume by ID
+const resume = await prisma.resume.findUnique({
+  where: { id: resumeId },
+});
+```
+
+</CodeGroup>

@@ -1,0 +1,111 @@
+---
+title: "FeedbackDisplay Component — Resume Scorecard UI"
+sidebarTitle: "FeedbackDisplay"
+description: "The FeedbackDisplay component renders the AI analysis scorecard — overall score, per-category progress bars, color-coded tips, and an onReset callback."
+---
+
+`FeedbackDisplay` is a client component that renders the full AI analysis result for a resume, including the overall score, animated per-category progress bars, and color-coded improvement tips. It is rendered by the `Upload` component once the `analyzeResume` server action resolves successfully, and it delegates the "start over" action back to `Upload` via the `onReset` callback.
+
+## Signature
+
+```tsx
+export const FeedbackDisplay: React.FC<FeedbackDisplayProps>
+```
+
+## Props
+
+<ParamField body="feedback" type="Feedback" required>
+  The complete analysis result returned by `analyzeResume`. Contains an `overallScore` (0–100) and five named section objects — `ATS`, `toneAndStyle`, `content`, `skills`, and `structure` — each with a `score` and an array of `tips`. See [`/reference/feedback-types`](/reference/feedback-types) for the full type definition.
+</ParamField>
+
+<ParamField body="onReset" type="() => void" required>
+  Callback invoked when the user clicks the **"Analyze Another Resume"** button in the footer. Typically wired to the parent `Upload` component's `resetForm` function to clear all state and return to the form.
+</ParamField>
+
+## Usage
+
+```tsx
+import { FeedbackDisplay } from "@/components/FeedbackDisplay";
+import type { Feedback } from "@/lib/google";
+
+<FeedbackDisplay feedback={feedback} onReset={() => setFeedback(null)} />
+```
+
+## Rendered Sections
+
+The component is structured into four visual regions rendered top to bottom.
+
+### Overall Score Card
+
+Prominently displays the `overallScore` out of 100 at the top of the scorecard. This is the headline number the candidate sees first.
+
+### Section Grid
+
+Five analysis cards arranged in a **2-column grid**, one per feedback category. Each card contains:
+
+- **Title** and **icon** drawn from `sectionConfig`
+- **ScoreBadge** — color-coded by score tier (see [Score Badge Variants](#score-badge-variants) below)
+- **Animated ProgressBar** — transitions from 0% to the section score (see [ProgressBar Animation](#progressbar-animation) below)
+- **Tips list** — each tip color-coded by type (see [Tip Rendering](#tip-rendering) below)
+
+### Section Configuration
+
+The five section keys and their display metadata are defined in `sectionConfig`:
+
+| Key | Display Title | Gradient |
+|---|---|---|
+| `ATS` | ATS Compatibility | `blue-500` → `cyan-500` |
+| `toneAndStyle` | Tone & Style | `purple-500` → `pink-500` |
+| `content` | Content Quality | `green-500` → `emerald-500` |
+| `skills` | Skills Relevance | `orange-500` → `red-500` |
+| `structure` | Structure & Formatting | `indigo-500` → `purple-500` |
+
+### Footer CTA
+
+A call-to-action button at the bottom of the scorecard that fires `onReset` when clicked, allowing the user to submit a new resume without navigating away.
+
+## Score Badge Variants
+
+Each section card displays a `ScoreBadge` whose visual style is determined by the section's numeric score:
+
+| Score Range | Variant | Appearance |
+|---|---|---|
+| ≥ 80 | `default` | Green — strong performance |
+| 60–79 | `secondary` | Neutral — acceptable but improvable |
+| < 60 | `destructive` | Red — needs significant work |
+
+## Tip Rendering
+
+Each tip in a section's tips array carries a `type` field and an optional `explanation` string.
+
+<CodeGroup>
+```tsx Good tip
+// type: "good"
+// Rendered in emerald color to highlight strengths already present in the resume.
+// explanation is shown inline beneath the tip text when present.
+```
+
+```tsx Improvement tip
+// type: "improve"
+// Rendered in red to draw attention to weaknesses or missing elements.
+// explanation is shown inline beneath the tip text when present.
+```
+</CodeGroup>
+
+<Tip>
+  The `explanation` field provides additional context beyond the short tip text. Always display it when present — it gives candidates actionable detail rather than a vague directive.
+</Tip>
+
+## ProgressBar Animation
+
+The animated `ProgressBar` sub-component uses a CSS transition to create a smooth fill effect:
+
+1. On mount, the bar starts at **0%** width.
+2. After a **300 ms delay**, the transition begins.
+3. Over **1000 ms** (ease-out), the bar expands to the section's actual score percentage.
+
+This staggered entry ensures the animation is visible even on fast connections where the component renders nearly instantly.
+
+<Info>
+  The ProgressBar animation is driven by a CSS transition rather than a JavaScript animation loop, keeping it performant and accessible — the final value is always correct for users who prefer reduced motion or disable animations at the OS level.
+</Info>

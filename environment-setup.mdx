@@ -1,0 +1,186 @@
+---
+title: "Configure Environment Variables for Resume Check Karo"
+sidebarTitle: "Environment Setup"
+description: "Step-by-step guide to obtaining and configuring all required API keys — Clerk, Google Gemini, ImageKit, and PostgreSQL — for Resume Check Karo."
+---
+
+Resume Check Karo depends on four external services — PostgreSQL, Clerk, Google Gemini AI, and ImageKit — each of which requires its own credentials. This guide walks through obtaining every key and wiring it into your local `.env.local` file so the application starts cleanly. None of the services require a paid plan to get started; all offer generous free tiers suitable for development and personal use.
+
+## Create Your `.env.local` File
+
+Create a file named `.env.local` in the root of the project directory. All environment variables listed below must be present for the app to start correctly:
+
+```bash .env.local
+# PostgreSQL / Prisma
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
+
+# Google Gemini AI
+GOOGLE_API_KEY="your-google-api-key"
+GOOGLE_AI_MODEL="gemini-1.5-flash"
+
+# Clerk Authentication
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+CLERK_SECRET_KEY="sk_test_..."
+
+# ImageKit
+NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/your_imagekit_id"
+IMAGEKIT_PUBLIC_KEY="your_imagekit_public_key"
+IMAGEKIT_PRIVATE_KEY="your_imagekit_private_key"
+```
+
+Work through the four sections below to fill in every value.
+
+---
+
+### PostgreSQL / Prisma
+
+Resume Check Karo uses Prisma as its ORM with a PostgreSQL database. The `DATABASE_URL` variable must be a valid PostgreSQL connection string in the following format:
+
+```
+postgresql://USER:PASSWORD@HOST:PORT/DATABASE
+```
+
+**Options for obtaining a PostgreSQL database:**
+
+- **Neon** (recommended for serverless) — Create a free project at [neon.tech](https://neon.tech). After provisioning, copy the connection string from the **Connection Details** panel in your project dashboard.
+- **Supabase** — Create a free project at [supabase.com](https://supabase.com). Find your connection string under **Project Settings → Database → Connection string → URI**.
+- **Local PostgreSQL** — If you have Postgres installed locally, your URL typically looks like `postgresql://postgres:password@localhost:5432/resume_checker`.
+
+Once `DATABASE_URL` is set, apply the schema and generate the Prisma client:
+
+```bash
+# Create tables from the Prisma schema
+npx prisma migrate dev --name init
+
+# Generate the typed Prisma client (also runs automatically after migrate)
+npx prisma generate
+```
+
+---
+
+### Clerk Authentication
+
+Clerk handles user sign-up, sign-in, and session management. You need two keys: a publishable key (safe to expose to the browser) and a secret key (server-only).
+
+<Steps>
+  <Step title="Create a Clerk Application">
+    Sign up or log in at [clerk.com](https://clerk.com). From the Clerk dashboard, click **Create application**, give it a name (e.g. `Resume Check Karo`), and choose your preferred sign-in methods (Email, Google, GitHub, etc.).
+  </Step>
+
+  <Step title="Copy Your API Keys">
+    In the left sidebar, navigate to **API Keys**. Copy both values:
+
+    ```bash
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+    CLERK_SECRET_KEY="sk_test_..."
+    ```
+
+    Keys prefixed with `pk_test_` and `sk_test_` are development keys. Production deployments use `pk_live_` and `sk_live_` keys generated from the same screen.
+  </Step>
+
+  <Step title="Configure Redirect URLs">
+    In your Clerk application settings, navigate to **Redirects** and set the following:
+
+    - **Sign-in redirect URL**: `/dashboard`
+    - **Sign-up redirect URL**: `/dashboard`
+
+    This ensures users land on the upload dashboard immediately after authenticating.
+  </Step>
+</Steps>
+
+---
+
+### Google Gemini AI
+
+The analysis engine is powered by Google Gemini AI through the `@google/genai` SDK. You need an API key and a model name.
+
+<Steps>
+  <Step title="Get Your API Key from Google AI Studio">
+    Go to [aistudio.google.com](https://aistudio.google.com) and sign in with your Google account. Click **Get API key** in the left sidebar, then **Create API key**. Copy the generated key:
+
+    ```bash
+    GOOGLE_API_KEY="AIza..."
+    ```
+  </Step>
+
+  <Step title="Choose a Gemini Model">
+    Set `GOOGLE_AI_MODEL` to the Gemini model you want to use for resume analysis. Recommended options:
+
+    ```bash
+    # Faster, lower cost — good for development and high-volume usage
+    GOOGLE_AI_MODEL="gemini-1.5-flash"
+
+    # More capable, better reasoning — recommended for production quality results
+    GOOGLE_AI_MODEL="gemini-1.5-pro"
+    ```
+
+    `gemini-1.5-flash` is the recommended default. It provides high-quality analysis at lower latency and cost. Switch to `gemini-1.5-pro` if you need deeper reasoning on complex resumes.
+  </Step>
+</Steps>
+
+<Info>
+  Both `gemini-1.5-flash` and `gemini-1.5-pro` are available on the Google AI Studio free tier with generous rate limits, making them well suited for development and personal use without a billing account.
+</Info>
+
+---
+
+### ImageKit
+
+ImageKit handles PDF and image file storage. Resume Check Karo uses the `@imagekit/next` SDK on the client side and the `imagekit` Node.js SDK on the server side for authenticated uploads.
+
+<Steps>
+  <Step title="Create an ImageKit Account">
+    Sign up at [imagekit.io](https://imagekit.io). After registration, your account is provisioned with a unique **ImageKit ID** which appears in your URL endpoint.
+  </Step>
+
+  <Step title="Find Your Credentials">
+    In the ImageKit dashboard, go to **Developer Options** (left sidebar). You will find all three values on that page:
+
+    ```bash
+    # Your public URL endpoint — used to construct file URLs in the browser
+    NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/your_imagekit_id"
+
+    # Public key — safe to use in client-side upload authentication
+    IMAGEKIT_PUBLIC_KEY="public_..."
+
+    # Private key — server-only, used to sign upload authentication tokens
+    IMAGEKIT_PRIVATE_KEY="private_..."
+    ```
+  </Step>
+</Steps>
+
+---
+
+## Complete `.env.local` Reference
+
+Here is the full environment file with all variables in one place for easy copy-paste:
+
+```bash .env.local
+# -------------------------------------------------------
+# PostgreSQL / Prisma
+# -------------------------------------------------------
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE"
+
+# -------------------------------------------------------
+# Google Gemini AI
+# -------------------------------------------------------
+GOOGLE_API_KEY="AIza..."
+GOOGLE_AI_MODEL="gemini-1.5-flash"
+
+# -------------------------------------------------------
+# Clerk Authentication
+# -------------------------------------------------------
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+CLERK_SECRET_KEY="sk_test_..."
+
+# -------------------------------------------------------
+# ImageKit
+# -------------------------------------------------------
+NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT="https://ik.imagekit.io/your_imagekit_id"
+IMAGEKIT_PUBLIC_KEY="public_..."
+IMAGEKIT_PRIVATE_KEY="private_..."
+```
+
+<Warning>
+  **Never commit `.env.local` to version control.** This file contains secret keys that grant full access to your database, AI quota, file storage, and user authentication system. Confirm that `.env.local` is listed in your `.gitignore` before making any commits. If a secret key is accidentally exposed, rotate it immediately from the respective service dashboard.
+</Warning>

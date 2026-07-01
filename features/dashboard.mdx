@@ -1,5 +1,5 @@
 ---
-title: "Using the Resume Analyzer Dashboard"
+title: "Resume Check Karo Dashboard: Upload and Analyze Resumes"
 sidebarTitle: "Dashboard"
 description: "The Resume Check Karo dashboard lets you upload resumes, fill in job details, track analysis status, and view your AI-generated feedback report."
 ---
@@ -41,7 +41,7 @@ The form collects four pieces of information before an analysis can be run. All 
     The full text of the job posting. Must be at least **50 characters**. For the best results, paste the complete description — 150 words or more gives the model enough signal for targeted, role-specific feedback.
   </Card>
   <Card title="Resume File" icon="file-pdf">
-    Your resume in **PDF format**, maximum **10 MB**. Use the drag-and-drop zone or click to open the file picker.
+    Your resume in **PDF format**, maximum **10 MB**. Click the upload input or use the file picker to select your resume.
   </Card>
 </CardGroup>
 
@@ -62,12 +62,9 @@ The form validates your inputs before making any server request. Submitting with
 
 ## File Upload
 
-The resume upload area is powered by **react-dropzone** and supports two interaction methods:
+The resume field uses a standard file input. Click the upload button to open your operating system's file picker and select your resume file.
 
-- **Drag and drop** — drag your PDF from a file manager or desktop directly onto the upload zone
-- **Click to select** — click the upload zone to open your operating system's file picker
-
-Once a file is selected, its name and size are displayed in the upload zone. You can replace the file at any time before submitting by dropping a new file onto the zone or clicking to select again.
+Once a file is selected, its name and size are displayed below the input. You can replace the file at any time before submitting by clicking the input again to select a different file.
 
 ## Analysis Flow States
 
@@ -78,7 +75,7 @@ After you submit the form, the dashboard moves through three distinct states:
     The default state. The upload form is visible and all four fields are editable. The **Analyze Resume** button submits the form.
   </Step>
   <Step title="Processing">
-    Immediately after submission, the form is replaced by a loading animation while the `analyzeResume` server action validates your inputs, builds the AI prompt, and waits for the Gemini response. This typically takes a few seconds.
+    Immediately after submission, the form is replaced by a loading animation and a status message while the `analyzeResume` server action validates your inputs, builds the AI prompt, and waits for the Gemini response. This typically takes a few seconds.
   </Step>
   <Step title="Feedback View">
     Once the AI response is parsed, the loading animation is replaced by the `FeedbackDisplay` component, which renders your full scorecard with the overall score, five category cards, animated progress bars, and color-coded tips.
@@ -91,10 +88,6 @@ When the feedback report is on screen you can:
 
 - **Review your scores** — read each category card, check your score badges, and scan the animated progress bars for a visual summary
 - **Act on tips** — work through the red "improve" tips, prioritizing those with explanations
-- **Analyze another resume** — click the **Analyze Another Resume** button at the bottom of the report to reset all state and return to the blank upload form
+- **Analyze another resume** — click the **Analyze Another Resume** button at the bottom of the report to reset the file, feedback, and error state and return to the upload form
 
 See the [Feedback Display](/features/feedback-display) page for a full guide to reading and acting on your report.
-
-<Note>
-  Individual analysis results are stored per-resume and can be accessed at `/dashboard/resume/[id]`. This dynamic route displays a saved feedback report for a specific resume, so you can revisit past analyses without re-uploading your file.
-</Note>

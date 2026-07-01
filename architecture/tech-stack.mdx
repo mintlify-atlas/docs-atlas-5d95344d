@@ -63,12 +63,16 @@ Resume Check Karo is built as a full-stack Next.js 15 application using the App 
 | Forms | `react-hook-form` | ^7.62.0 |
 | Validation | `zod` | ^4.0.17 |
 | Form resolvers | `@hookform/resolvers` | ^5.2.1 |
-| Headless UI | `@radix-ui/react-label`, `@radix-ui/react-slot` | ^2.x |
-| Icons | `lucide-react`, `@tabler/icons-react` | ^0.536, ^3.34 |
+| Headless UI | `@radix-ui/react-label` | ^2.1.7 |
+| Headless UI | `@radix-ui/react-slot` | ^1.2.3 |
+| Icons | `lucide-react` | ^0.536.0 |
+| Icons | `@tabler/icons-react` | ^3.34.1 |
 | Notifications | `sonner` | ^2.0.7 |
 | Theming | `next-themes` | ^0.4.6 |
 | File upload | `react-dropzone` | ^14.3.8 |
-| Class utilities | `clsx`, `tailwind-merge`, `class-variance-authority` | latest |
+| Class utilities | `clsx` | ^2.1.1 |
+| Class utilities | `tailwind-merge` | ^3.3.1 |
+| Class utilities | `class-variance-authority` | ^0.7.1 |
 
 ---
 
@@ -120,23 +124,38 @@ Next.js App Router defaults every route segment to a React Server Component. Res
 
 ### Providers
 
-`app/providers.tsx` composes three context providers that must wrap the entire app:
+`app/providers.tsx` composes three context providers that wrap the entire app. `ClerkProvider` is outermost, followed by `ThemeProvider`, with `ImageKitProvider` innermost:
 
 ```typescript
-// app/providers.tsx (simplified)
-export function Providers({ children }: { children: React.ReactNode }) {
+// app/providers.tsx
+"use client";
+
+import { ClerkProvider } from "@clerk/nextjs";
+import { ThemeProvider } from "next-themes";
+import { ImageKitProvider } from "@imagekit/next";
+
+const Provider = ({ children }: { children: React.ReactNode }) => {
   return (
     <ClerkProvider>
-      <ImageKitProvider urlEndpoint={process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT!}>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="light"
+        enableSystem
+        disableTransitionOnChange
+      >
+        <ImageKitProvider
+          urlEndpoint={process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT || ""}
+        >
           {children}
-        </ThemeProvider>
-      </ImageKitProvider>
+        </ImageKitProvider>
+      </ThemeProvider>
     </ClerkProvider>
   );
-}
+};
+
+export default Provider;
 ```
 
 <Tip>
-  `ClerkProvider` must be the outermost wrapper so that every nested server and client component can access the session. `ImageKitProvider` sits inside Clerk so ImageKit upload tokens can be scoped to authenticated users.
+  `ClerkProvider` must be the outermost wrapper so that every nested server and client component can access the session. `ImageKitProvider` sits inside `ThemeProvider` as the innermost provider, scoping ImageKit upload tokens to authenticated users.
 </Tip>

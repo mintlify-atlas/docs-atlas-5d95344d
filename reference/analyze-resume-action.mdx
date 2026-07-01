@@ -90,7 +90,7 @@ The example below shows how to call `analyzeResume` from a client component's fo
 "use client";
 
 import { useState } from "react";
-import { analyzeResume } from "@/actions/analyze-resume";
+import { analyzeResume } from "@/app/actions/analyze-resume";
 import type { Feedback } from "@/lib/google";
 
 export default function ResumeForm() {
@@ -144,5 +144,5 @@ export default function ResumeForm() {
 ```
 
 <Warning>
-  `analyzeResume` is a server action — it must only be invoked from React Server Components, other server actions, or via Next.js's built-in form `action` prop. Calling it directly in browser-only code (e.g. inside a `useEffect`) will cause a runtime error.
+  `analyzeResume` is a server action. While it can be invoked from both client and server components, it must be called via Next.js's server action mechanism — not treated as a plain async function in browser-only contexts such as `useEffect`. Ensure the importing module either has `"use client"` or `"use server"` at the top as appropriate.
 </Warning>

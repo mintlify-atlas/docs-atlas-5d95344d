@@ -57,12 +57,8 @@ The form collects four pieces of information before analysis can begin.
 </ParamField>
 
 <ParamField body="file" type="File" required>
-  The candidate's resume file. Accepted MIME types in the UI: PDF, DOC, DOCX. Maximum size: **10 MB**. The drag-and-drop zone is powered by `react-dropzone`.
+  The candidate's resume file. Accepted formats: PDF, DOC, and DOCX (enforced via the `accept` attribute on the file input). Maximum size: **10 MB**.
 </ParamField>
-
-<Warning>
-  The client-side file picker accepts PDF, DOC, and DOCX for convenience, but the `analyzeResume` server action enforces **PDF only**. Non-PDF files will be rejected on the server even if they pass client-side validation.
-</Warning>
 
 ## UI States
 
@@ -91,7 +87,7 @@ The component renders one of three mutually exclusive states at a time:
 When the user submits the form, `handleSubmit` executes the following steps in order:
 
 1. **Validate** all fields client-side; populate `errors` and abort if any field fails.
-2. Set `isProcessing` to `true` and `statusText` to `"uploading..."`.
+2. Set `isProcessing` to `true` and `statusText` to `"Analyzing your resume..."`.
 3. Call `await analyzeResume({ companyName, jobTitle, jobDescription, file })`.
 4. On success, call `setFeedback(result)` and `setIsProcessing(false)` to transition to the feedback state.
 

@@ -35,36 +35,51 @@ model: process.env.GOOGLE_AI_MODEL!
 Gemini's multimodal API accepts file data as base64-encoded strings using the `inlineData` part type. `getAiResponse()` reads the uploaded `File` object into an `ArrayBuffer`, converts it to a Node.js `Buffer`, then base64-encodes it before attaching it to the `contents` array alongside the text prompt.
 
 ```typescript
-export async function getAiResponse(
-  file: File,
-  instruction: string
-): Promise<Feedback> {
-  const buffer = await file.arrayBuffer();
-  const fileBuffer = Buffer.from(buffer);
+export async function getAiResponse(file: File, instruction: string) {
+  let jsonOutput = "";
+  try {
+    const buffer = await file.arrayBuffer();
+    const fileBuffer = Buffer.from(buffer);
 
-  const response = await ai.models.generateContent({
-    model: process.env.GOOGLE_AI_MODEL!,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { text: instruction },
-          {
-            inlineData: {
-              data: fileBuffer.toString("base64"),
-              mimeType: "application/pdf",
+    const response = await ai.models.generateContent({
+      model: process.env.GOOGLE_AI_MODEL!,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: instruction },
+            {
+              inlineData: {
+                data: fileBuffer.toString("base64"),
+                mimeType: "application/pdf",
+              },
             },
-          },
-        ],
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: resumeAnalysisSchema,
       },
-    ],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: resumeAnalysisSchema,
-    },
-  });
+    });
 
-  return JSON.parse(response.text ?? "") as Feedback;
+    jsonOutput = response?.text ?? "";
+
+    if (!jsonOutput) {
+      throw new Error("Empty response from AI model");
+    }
+
+    return JSON.parse(jsonOutput) as Feedback;
+  } catch (err) {
+    console.error("Failed to get AI response:", {
+      error: err instanceof Error ? err.message : err,
+      jsonOutput,
+      fileName: file.name,
+      fileSize: file.size,
+    });
+
+    return createErrorFeedback();
+  }
 }
 ```
 
@@ -128,7 +143,7 @@ export const resumeAnalysisSchema = {
               tip: { type: Type.STRING },
               explanation: { type: Type.STRING },
             },
-            required: ["type", "tip"],
+            required: ["type", "tip", "explanation"],
           },
         },
       },
@@ -141,7 +156,7 @@ export const resumeAnalysisSchema = {
 ```
 
 <Note>
-  `ATS` tips do **not** include an `explanation` field — they are intentionally short, scannable bullet points. The `toneAndStyle`, `content`, `structure`, and `skills` sections include an optional `explanation` string that the UI renders as secondary text beneath each tip.
+  `ATS` tips do **not** include an `explanation` field — they are intentionally short, scannable bullet points. The `toneAndStyle`, `content`, `structure`, and `skills` sections require `"type"`, `"tip"`, and `"explanation"` as part of their schema definition.
 </Note>
 
 ---
@@ -224,27 +239,32 @@ export interface Feedback {
 
 ## Error Handling
 
-If the Gemini API call fails (network error, rate limit, empty response) the server action catches the error and calls `createErrorFeedback()`, which returns a `Feedback` object with all scores set to `0` and a single `"improve"` tip in each category indicating that analysis could not be completed.
+If the Gemini API call fails for any reason — network error, rate limit, or empty response — `getAiResponse()` catches the error and calls `createErrorFeedback()`. This returns a `Feedback` object with all scores set to `0` and an `"improve"` tip in each section indicating that analysis could not be completed.
 
 ```typescript
 function createErrorFeedback(): Feedback {
-  const errorSection: FeedbackSection = {
-    score: 0,
-    tips: [
-      {
-        type: "improve",
-        tip: "Analysis could not be completed. Please try again.",
-      },
-    ],
-  };
-
   return {
     overallScore: 0,
-    ATS: errorSection,
-    toneAndStyle: errorSection,
-    content: errorSection,
-    skills: errorSection,
-    structure: errorSection,
+    ATS: {
+      score: 0,
+      tips: [{ type: "improve", tip: "Analysis failed: internal server error" }],
+    },
+    toneAndStyle: {
+      score: 0,
+      tips: [{ type: "improve", tip: "Unable to analyze" }],
+    },
+    content: {
+      score: 0,
+      tips: [{ type: "improve", tip: "Unable to analyze" }],
+    },
+    structure: {
+      score: 0,
+      tips: [{ type: "improve", tip: "Unable to analyze" }],
+    },
+    skills: {
+      score: 0,
+      tips: [{ type: "improve", tip: "Unable to analyze" }],
+    },
   };
 }
 ```

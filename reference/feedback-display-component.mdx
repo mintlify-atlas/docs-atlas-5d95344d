@@ -35,9 +35,13 @@ import type { Feedback } from "@/lib/google";
 
 The component is structured into four visual regions rendered top to bottom.
 
+### Header
+
+A top bar that displays the "Resume Analysis Results" heading alongside an **"Analyze Another Resume"** button (outline variant) that fires `onReset`. This gives users a reset action without having to scroll down.
+
 ### Overall Score Card
 
-Prominently displays the `overallScore` out of 100 at the top of the scorecard. This is the headline number the candidate sees first.
+Prominently displays the `overallScore` out of 100. An animated `ProgressBar` fills to the overall score with a gradient that shifts from green (≥ 80) to yellow-orange (60–79) to red (< 60). A text descriptor (`"Excellent"`, `"Good"`, `"Fair"`, `"Needs Improvement"`, `"Poor"`) appears below the number.
 
 ### Section Grid
 
@@ -62,7 +66,7 @@ The five section keys and their display metadata are defined in `sectionConfig`:
 
 ### Footer CTA
 
-A call-to-action button at the bottom of the scorecard that fires `onReset` when clicked, allowing the user to submit a new resume without navigating away.
+A call-to-action card at the bottom of the scorecard containing a second **"Analyze Another Resume"** button that fires `onReset` when clicked. This mirrors the header button, giving users a convenient reset action without scrolling back up.
 
 ## Score Badge Variants
 

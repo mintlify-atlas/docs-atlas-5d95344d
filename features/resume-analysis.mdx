@@ -1,5 +1,5 @@
 ---
-title: "How Resume Check Karo Analyzes Your Resume"
+title: "How Resume Check Karo Analyzes Your Resume with AI"
 sidebarTitle: "Resume Analysis"
 description: "Learn how Resume Check Karo uses Google Gemini AI to parse your PDF and evaluate it against a specific job description across five scoring dimensions."
 ---
@@ -10,7 +10,7 @@ Resume Check Karo runs your uploaded PDF through a multi-stage pipeline that val
 
 <Steps>
   <Step title="Upload Your PDF">
-    You select or drag-and-drop a PDF resume file on the dashboard. The client performs an initial check — confirming the file is a PDF and does not exceed 10 MB — before anything is sent to the server.
+    You select a PDF resume file on the dashboard. The client performs an initial check — confirming the file is a PDF and does not exceed 10 MB — before anything is sent to the server.
   </Step>
   <Step title="Server-Side Validation">
     The `analyzeResume` server action re-validates every input on the server. All four fields (Company Name, Job Title, Job Description, and the file itself) must be present and well-formed. Any violation returns an error before the AI is contacted.
@@ -35,13 +35,13 @@ Every field is required. The server action will reject the request if any of the
 
 <CardGroup cols={2}>
   <Card title="Company Name" icon="building">
-    Must be a non-empty string. This is injected into the AI prompt so the model understands the employer context.
+    Must be a non-empty string after trimming whitespace. This is injected into the AI prompt so the model understands the employer context.
   </Card>
   <Card title="Job Title" icon="briefcase">
-    Must be a non-empty string. The model uses this to calibrate expected seniority, tone, and skill requirements.
+    Must be a non-empty string after trimming whitespace. The model uses this to calibrate expected seniority, tone, and skill requirements.
   </Card>
   <Card title="Job Description" icon="file-lines">
-    Required and must be at least **50 characters**. Longer, more detailed descriptions produce more accurate analysis.
+    Required and must be a non-empty string after trimming whitespace. The client form additionally enforces a minimum of **50 characters** to ensure the AI has enough context for accurate analysis.
   </Card>
   <Card title="Resume File" icon="file-pdf">
     Must be a valid **PDF** (`application/pdf` MIME type). Maximum size is **10 MB**. DOC/DOCX files are not accepted by the server action.
@@ -78,7 +78,7 @@ Gemini is constrained to return a JSON object matching the following shape. The 
 interface FeedbackTip {
   type: "good" | "improve";
   tip: string;
-  explanation?: string;
+  explanation?: string; // present on toneAndStyle, content, structure, skills — not on ATS
 }
 
 interface FeedbackSection {
@@ -96,6 +96,10 @@ interface Feedback {
 }
 ```
 
+<Note>
+  The `explanation` field is present on tips for `toneAndStyle`, `content`, `structure`, and `skills` sections. ATS tips contain only `type` and `tip` — there is no `explanation` field in the ATS schema.
+</Note>
+
 A representative response object looks like this:
 
 ```json
@@ -106,8 +110,7 @@ A representative response object looks like this:
     "tips": [
       {
         "type": "improve",
-        "tip": "Add role-specific keywords from the job description.",
-        "explanation": "ATS parsers rank resumes by keyword density. Terms like 'CI/CD', 'Agile', and 'stakeholder management' appear in the posting but not in your resume."
+        "tip": "Add role-specific keywords from the job description."
       },
       {
         "type": "good",
@@ -120,7 +123,8 @@ A representative response object looks like this:
     "tips": [
       {
         "type": "good",
-        "tip": "Consistent use of active voice throughout the work experience section."
+        "tip": "Consistent use of active voice throughout the work experience section.",
+        "explanation": "Active-voice bullet points read faster and project confidence to both ATS systems and human reviewers."
       }
     ]
   },
@@ -139,7 +143,8 @@ A representative response object looks like this:
     "tips": [
       {
         "type": "improve",
-        "tip": "Explicitly list the tech stack mentioned in the job description."
+        "tip": "Explicitly list the tech stack mentioned in the job description.",
+        "explanation": "The posting calls for Kubernetes and Terraform but neither appears in your skills section or experience bullets."
       }
     ]
   },
@@ -148,7 +153,8 @@ A representative response object looks like this:
     "tips": [
       {
         "type": "good",
-        "tip": "Clear section headings improve readability and ATS parsing."
+        "tip": "Clear section headings improve readability and ATS parsing.",
+        "explanation": "Standard headings like Experience, Education, and Skills are recognised by virtually all ATS platforms."
       }
     ]
   }

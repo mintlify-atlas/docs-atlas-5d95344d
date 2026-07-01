@@ -8,14 +8,16 @@ The `Feedback` type is the central data structure in Resume Check Karo — it ca
 
 ## Interface Definitions
 
+All three interfaces are defined in `lib/google.ts`. Only `Feedback` is exported from that module — `FeedbackSection` and `FeedbackTip` are internal types used to compose the `Feedback` shape.
+
 ```typescript
-export interface FeedbackTip {
+interface FeedbackTip {
   type: "good" | "improve";
   tip: string;
   explanation?: string;
 }
 
-export interface FeedbackSection {
+interface FeedbackSection {
   score: number;
   tips: FeedbackTip[];
 }
@@ -28,6 +30,12 @@ export interface Feedback {
   skills: FeedbackSection;
   structure: FeedbackSection;
 }
+```
+
+Import the `Feedback` type in your own files using:
+
+```typescript
+import type { Feedback } from "@/lib/google";
 ```
 
 ---
@@ -89,10 +97,10 @@ A single observation or recommendation within a `FeedbackSection`. The AI genera
 </ResponseField>
 
 <ResponseField name="explanation" type="string">
-  An optional, more detailed explanation of the tip — may include specific examples, suggested rewording, or context for why the issue matters. Present on tips in `toneAndStyle`, `content`, `skills`, and `structure` sections.
+  A more detailed explanation of the tip — may include specific examples, suggested rewording, or context for why the issue matters. Present on tips in `toneAndStyle`, `content`, `skills`, and `structure` sections.
 
   <Note>
-    The `explanation` field is **intentionally omitted** from the AI schema for the `ATS` section. ATS tips are kept concise by design, so `explanation` will always be `undefined` on `ATS.tips` items.
+    The `explanation` field is **absent from the AI schema for the `ATS` section** — ATS tips contain only `type` and `tip` by design. For all other sections (`toneAndStyle`, `content`, `structure`, `skills`), the AI schema marks `explanation` as required, so it will always be populated on those tips.
   </Note>
 </ResponseField>
 
@@ -110,8 +118,7 @@ The following is a realistic sample `Feedback` object as returned by the analyze
     "tips": [
       {
         "type": "improve",
-        "tip": "Missing high-frequency keywords from the job description",
-        "explanation": "The terms 'CI/CD', 'Kubernetes', and 'microservices' appear in the job description but are absent from the resume. Add them where accurate."
+        "tip": "Missing high-frequency keywords from the job description"
       },
       {
         "type": "good",
@@ -138,7 +145,8 @@ The following is a realistic sample `Feedback` object as returned by the analyze
       },
       {
         "type": "good",
-        "tip": "Tone is appropriately formal for a senior engineering role"
+        "tip": "Tone is appropriately formal for a senior engineering role",
+        "explanation": "The language throughout is professional and avoids colloquialisms, which suits the seniority of the target role."
       }
     ]
   },
@@ -152,7 +160,8 @@ The following is a realistic sample `Feedback` object as returned by the analyze
       },
       {
         "type": "good",
-        "tip": "Recent experience is directly relevant to the posted role"
+        "tip": "Recent experience is directly relevant to the posted role",
+        "explanation": "Your last two positions align closely with the core responsibilities listed in the job description."
       },
       {
         "type": "improve",
@@ -171,7 +180,8 @@ The following is a realistic sample `Feedback` object as returned by the analyze
       },
       {
         "type": "good",
-        "tip": "Core tech stack (React, Node.js, PostgreSQL) aligns with job requirements"
+        "tip": "Core tech stack aligns with job requirements",
+        "explanation": "React, Node.js, and PostgreSQL are all explicitly listed in the job description and are present in your resume."
       },
       {
         "type": "improve",
@@ -185,7 +195,8 @@ The following is a realistic sample `Feedback` object as returned by the analyze
     "tips": [
       {
         "type": "good",
-        "tip": "Reverse-chronological order is correct for this experience level"
+        "tip": "Reverse-chronological order is correct for this experience level",
+        "explanation": "Reverse-chronological formatting is the expected standard for candidates with several years of continuous experience."
       },
       {
         "type": "improve",
@@ -194,7 +205,8 @@ The following is a realistic sample `Feedback` object as returned by the analyze
       },
       {
         "type": "good",
-        "tip": "Section headings are clear and conventional"
+        "tip": "Section headings are clear and conventional",
+        "explanation": "Standard headings such as 'Experience', 'Education', and 'Skills' are reliably parsed by ATS engines."
       }
     ]
   }

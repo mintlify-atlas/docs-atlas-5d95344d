@@ -36,9 +36,9 @@ Returns `Promise<Feedback>` — a fully structured analysis result parsed from t
   The file is converted to Base64 in three steps before it reaches the API:
 
   ```typescript
-  const buffer = await file.arrayBuffer();   // 1. Read raw bytes
-  const fileBuffer = Buffer.from(buffer);    // 2. Wrap in Node.js Buffer
-  const encoded = fileBuffer.toString("base64"); // 3. Encode to Base64 string
+  const buffer = await file.arrayBuffer();        // 1. Read raw bytes
+  const fileBuffer = Buffer.from(buffer);         // 2. Wrap in Node.js Buffer
+  const encoded = fileBuffer.toString("base64");  // 3. Encode to Base64 string
   ```
 
   The encoded string is passed as the `data` field of an `inlineData` part alongside the text instruction in the same user turn.
@@ -73,7 +73,7 @@ Returns `Promise<Feedback>` — a fully structured analysis result parsed from t
 
 ## The `resumeAnalysisSchema` Object
 
-The schema enforces the exact shape of the model's JSON output. Below is the ATS section as a representative example — all other sections (`toneAndStyle`, `content`, `structure`, `skills`) follow the same pattern, with `toneAndStyle` and the rest additionally allowing an optional `explanation` field on each tip.
+The schema enforces the exact shape of the model's JSON output. The `ATS` section requires only `type` and `tip` on each tip item. All other sections (`toneAndStyle`, `content`, `structure`, `skills`) additionally require an `explanation` field on each tip.
 
 ```typescript
 export const resumeAnalysisSchema = {
@@ -110,9 +110,9 @@ export const resumeAnalysisSchema = {
             properties: {
               type: { type: Type.STRING, enum: ["good", "improve"] },
               tip: { type: Type.STRING },
-              explanation: { type: Type.STRING }, // Optional — present on all sections except ATS
+              explanation: { type: Type.STRING },
             },
-            required: ["type", "tip"],
+            required: ["type", "tip", "explanation"], // explanation is required for non-ATS sections
           },
         },
       },

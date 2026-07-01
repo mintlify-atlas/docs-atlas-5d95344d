@@ -1,7 +1,7 @@
 ---
-title: "Get Started with Resume Check Karo"
+title: "Quickstart: Run Resume Check Karo Locally in Minutes"
 sidebarTitle: "Quickstart"
-description: "Clone Resume Check Karo, install dependencies, configure environment variables, and run the development server in under 5 minutes."
+description: "Clone Resume Check Karo, install dependencies, configure your environment variables, and run the development server with Turbopack in under 5 minutes."
 ---
 
 This guide walks you from zero to a running local instance of Resume Check Karo. By the end you will have the development server running at `http://localhost:3000` with AI-powered resume analysis fully functional. The entire setup takes under five minutes once your external accounts and API keys are ready.
@@ -102,13 +102,24 @@ Before you begin, make sure you have the following:
   </Step>
 </Steps>
 
+## Available Scripts
+
+The following npm scripts are defined in `package.json`:
+
+| Script | Command | Description |
+|---|---|---|
+| `dev` | `next dev --turbopack` | Start the development server with Turbopack |
+| `build` | `next build` | Produce an optimized production build |
+| `start` | `next start` | Serve the production build locally |
+| `postbuild` | `next-sitemap` | Generate a sitemap automatically after each build |
+
 ## App Routes
 
 Once the app is running, here is a quick map of the available pages:
 
 | Route | Description |
 |---|---|
-| `/` | Landing page with hero section and sample resume cards |
+| `/` | Landing page with hero section |
 | `/dashboard` | Upload form — submit your PDF resume and job description |
 | `/dashboard/resume/[id]` | Individual resume analysis and scorecard |
 | `/signin` | Clerk-hosted sign-in page |
